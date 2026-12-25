@@ -23,14 +23,20 @@ Run this in Terminal:
 curl -fsSL https://raw.githubusercontent.com/aslamanver/text-watcher/main/install.sh | bash
 ```
 
+Or with [Homebrew](https://brew.sh), then open TextWatcher from Applications:
+
+```bash
+brew install --cask aslamanver/tap/textwatcher
+```
+
 Then do two things, once:
 
 1. **Allow access.** In the System Settings page that opens, switch on TextWatcher, then switch to another app. TextWatcher needs this permission to read and correct what you type.
 2. **Add your key.** Click TextWatcher in Applications, choose **Open Terminal** and paste your Gemini key.
 
-TextWatcher starts by itself each time you log in. To update it, run the install command again.
+TextWatcher starts by itself each time you log in. To update it, run the install command again, or `brew upgrade` if you used Homebrew.
 
-Use the command rather than downloading the zip in a browser. The app is not notarized by Apple, so macOS blocks it when it comes from a browser.
+Use one of these commands rather than downloading the zip in a browser. The app is signed but not notarized by Apple, so macOS blocks it when it comes from a browser. The Homebrew version removes the download mark that causes this.
 
 ## Use
 
@@ -73,7 +79,9 @@ git commit -m "$(tw)"
 curl -fsSL https://raw.githubusercontent.com/aslamanver/text-watcher/main/install.sh | bash -s -- --uninstall
 ```
 
-This removes everything in the table above. To delete your Gemini key too:
+If you used Homebrew, run `brew uninstall --cask textwatcher` instead.
+
+This removes the app and its files. To delete your Gemini key too:
 
 ```bash
 security delete-generic-password -s com.textwatcher

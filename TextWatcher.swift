@@ -1770,6 +1770,7 @@ final class ClickHandler: NSObject, NSApplicationDelegate {
       }
       alert.addButton(withTitle: action == nil ? "OK" : "Cancel")
       alert.window.level = .floating
+      (alert.window as? NSPanel)?.hidesOnDeactivate = false  // Stay when the focus moves
       NSApplication.shared.activate(ignoringOtherApps: true)
       if alert.runModal() == .alertFirstButtonReturn { action?() }
     }
@@ -2224,6 +2225,19 @@ func setStartAtLogin(_ on: Bool) throws {
   }
 }
 
+// Clicked while no agent runs: the first start after Homebrew, or after --stop. macOS then
+// starts the agent, which replaces this copy. If it refuses, this copy goes on working.
+func handOverToAgent() -> Bool {
+  guard Bundle.main.bundlePath.hasPrefix("/Applications/") else { return false }
+  do {
+    try setStartAtLogin(true)
+    return true
+  } catch {
+    report(error.localizedDescription)
+    return false
+  }
+}
+
 // macOS gives the agent no error file, so point standard error at our log.
 func openErrorLog() {
   let folder = FileManager.default.homeDirectoryForCurrentUser
@@ -2259,12 +2273,20 @@ do {
     withBundleIdentifier: Bundle.main.bundleIdentifier ?? ""
   ).filter { $0.processIdentifier != getpid() }
   if background { copies.forEach { $0.forceTerminate() } } else if !copies.isEmpty { exit(EXIT_SUCCESS) }
+  let clicked = arguments.count == 1
+  if clicked, handOverToAgent() {
+    // The agent ends this copy, which also tells it to show the dialog.
+    sleep(10)
+    exit(EXIT_SUCCESS)
+  }
+
   let watcher = TextWatcher()
   let clicks = ClickHandler()
   app.delegate = clicks
   try watcher.start()
-  // Started by a click. Without permission, macOS already shows its own dialog.
-  if arguments.count == 1, AXIsProcessTrusted() { clicks.showStatus() }
+  // Clicked, here or in the copy that this agent replaced. Without permission, macOS
+  // already shows its own dialog.
+  if clicked || (background && !copies.isEmpty), AXIsProcessTrusted() { clicks.showStatus() }
   // AppKit delivers NSEvent and NSWorkspace notifications on this run loop.
   withExtendedLifetime((watcher, clicks)) { app.run() }
 } catch {

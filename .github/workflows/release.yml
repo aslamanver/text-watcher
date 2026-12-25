@@ -5,6 +5,8 @@
 # Needs two repository secrets:
 #   CERTIFICATE           the signing certificate and its key, a .p12 file as base64 text
 #   CERTIFICATE_PASSWORD  the password of that .p12 file
+# And one for Homebrew. Without it, the release works but Homebrew is not updated:
+#   TAP_KEY               the private deploy key of aslamanver/homebrew-tap
 name: Release
 
 on:
@@ -30,6 +32,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' build.sh)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           [[ "$GITHUB_EVENT_NAME" == push ]] || exit 0
 
           [[ "$GITHUB_REF_NAME" == "$TAG" ]] || {
@@ -73,3 +76,31 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./build.sh --release
+
+      # Also after a release made on a Mac. To repeat it, re-run the failed job.
+      - name: Update Homebrew
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAP_KEY: ${{ secrets.TAP_KEY }}
+          TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          [[ -n "$TAP_KEY" ]] || { echo "::warning::Homebrew was not updated: add the TAP_KEY secret."; exit 0; }
+
+          cd "$RUNNER_TEMP"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern TextWatcher.zip
+          SHA="$(shasum -a 256 TextWatcher.zip | cut -d' ' -f1)"
+
+          (umask 077; echo "$TAP_KEY" > tap_key)
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > known_hosts
+          export GIT_SSH_COMMAND="ssh -i $PWD/tap_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$PWD/known_hosts"
+          git clone --depth 1 git@github.com:aslamanver/homebrew-tap.git tap
+          cd tap
+
+          sed -i '' -e "s/^  version \".*\"/  version \"${TAG#v}\"/" -e "s/^  sha256 \".*\"/  sha256 \"$SHA\"/" Casks/textwatcher.rb
+          if git diff --quiet; then
+            echo "Homebrew already has $TAG."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -am "TextWatcher ${TAG#v}"
+          git push

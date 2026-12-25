@@ -5,7 +5,7 @@ set -euo pipefail
 
 LABEL="com.textwatcher.agent"  # The app's ID and its login item
 SUBSYSTEM="com.textwatcher"
-VERSION="1.0"  # Raise this before each release
+VERSION="1.1"  # Raise this before each release
 REPO="aslamanver/text-watcher"  # GitHub owner/name
 MIN_MACOS=14  # Oldest macOS that can run the app
 
