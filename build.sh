@@ -51,6 +51,93 @@ is_loaded() {
     launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1
 }
 
+# SIGN_IDENTITY is the certificate that signs the app:
+#   already set   used as it is ("-" means without a certificate)
+#   not set       the only development certificate, or the one you choose
+# The same functions are in build-binary.sh.
+certificate_guide() {
+    cat <<'EOF'
+
+Create a free certificate. You need Xcode and an Apple Account:
+
+  1. Open Xcode > Settings > Apple Accounts and sign in.
+  2. Select your account, then your Personal Team.
+  3. Click Manage Certificates, then + > Apple Development.
+  4. Run this script again. It finds the certificate by itself.
+
+The certificate contains the email address of your Apple Account.
+People you share the app with can see it.
+EOF
+}
+
+no_certificate() {
+    local ANSWER=""
+
+    cat >&2 <<'EOF'
+No development certificate found.
+
+  1. Continue without one (ad-hoc). TextWatcher works on this Mac, but
+     macOS asks for permission again after each build.
+  2. Show me how to create a free one.
+
+EOF
+    [[ -t 0 ]] || {
+        echo "To continue without one: export SIGN_IDENTITY=\"-\"" >&2
+        exit 1
+    }
+
+    read -r -p "Choose 1 or 2 (Return to stop): " ANSWER || true
+    case "$ANSWER" in
+        1) SIGN_IDENTITY="-" ;;
+        2) certificate_guide; exit 1 ;;
+        *) echo "Stopped. Nothing was built." >&2; exit 1 ;;
+    esac
+}
+
+choose_certificate() {
+    local NAME ANSWER="" I
+    local NAMES=()
+
+    if [[ -n "${SIGN_IDENTITY:-}" ]]; then
+        [[ "$SIGN_IDENTITY" == "-" ]] ||
+            security find-identity -v -p codesigning | grep -F "\"$SIGN_IDENTITY\"" >/dev/null || {
+            echo "SIGN_IDENTITY not found in the Keychain: $SIGN_IDENTITY" >&2
+            echo "To see your certificate names: security find-identity -v -p codesigning" >&2
+            exit 1
+        }
+        return 0
+    fi
+
+    while IFS= read -r NAME; do
+        NAMES+=("$NAME")
+    done < <(security find-identity -v -p codesigning | awk -F'"' '/"Apple Development: / && !seen[$2]++ {print $2}')
+
+    case ${#NAMES[@]} in
+        0) no_certificate; return 0 ;;
+        1) SIGN_IDENTITY="${NAMES[0]}"; return 0 ;;
+    esac
+
+    echo "You have more than one development certificate:" >&2
+    for I in "${!NAMES[@]}"; do echo "  $((I + 1)). ${NAMES[I]}" >&2; done
+    echo >&2
+    [[ -t 0 ]] || {
+        echo "Choose one: export SIGN_IDENTITY=\"Apple Development: ...\"" >&2
+        exit 1
+    }
+
+    read -r -p "Choose 1-${#NAMES[@]} (Return to stop): " ANSWER || true
+    [[ "$ANSWER" =~ ^[1-9][0-9]?$ && "$ANSWER" -le ${#NAMES[@]} ]] || {
+        echo "Stopped. Nothing was built." >&2
+        exit 1
+    }
+    SIGN_IDENTITY="${NAMES[ANSWER - 1]}"
+
+    echo
+    echo "To skip this question next time, add this line to ~/.zshrc:"
+    echo "  export SIGN_IDENTITY=\"$SIGN_IDENTITY\""
+    echo
+}
+
 check_other() {
     [[ ! -e "$OLD_BIN" ]] || {
         echo "The single program file is installed. Run ./build-binary.sh --uninstall first." >&2
@@ -74,20 +161,7 @@ build() {
         exit 1
     }
 
-    # SIGN_IDENTITY is the name of the signing certificate, or "-" for ad-hoc signing.
-    # Other way: use the first development certificate found, without setting it yourself.
-    # SIGN_IDENTITY=$(security find-identity -v -p codesigning | awk -F'"' '/"Apple Development: /{print $2; exit}')
-    [[ -n "${SIGN_IDENTITY:-}" ]] || {
-        echo "Set SIGN_IDENTITY to a certificate name, or to - for ad-hoc signing." >&2
-        echo "List certificates: security find-identity -v -p codesigning" >&2
-        exit 1
-    }
-
-    [[ "$SIGN_IDENTITY" == "-" ]] ||
-        security find-identity -v -p codesigning | grep -F "\"$SIGN_IDENTITY\"" >/dev/null || {
-        echo "SIGN_IDENTITY not found in the Keychain: $SIGN_IDENTITY" >&2
-        exit 1
-    }
+    choose_certificate
 
     # Built in another folder until it passes, so --install never finds a failed build.
     local NEW="$BUILD_DIR/unfinished/TextWatcher.app"
@@ -246,7 +320,8 @@ release() {
         exit 1
     }
 
-    [[ "${SIGN_IDENTITY:-}" != "-" ]] || {
+    choose_certificate
+    [[ "$SIGN_IDENTITY" != "-" ]] || {
         echo "A release needs a certificate. Without one, macOS asks for permission after each update." >&2
         exit 1
     }
