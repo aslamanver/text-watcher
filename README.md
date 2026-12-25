@@ -47,6 +47,8 @@ Type `.,` at the end of a sentence or paragraph. TextWatcher corrects the whole 
 
 It works in most apps and websites, including Google Docs, and at the prompt in Terminal, iTerm2, Ghostty, kitty, Alacritty, WezTerm and Warp.
 
+To pause TextWatcher, run `tw --stop`. It starts again at your next login, or when you run `tw --start`.
+
 ### In Terminal commands
 
 `tw` opens a small text box in Terminal. Type your text, type `.,` to correct it, and press Return to finish. This is useful for commit messages:
@@ -54,15 +56,6 @@ It works in most apps and websites, including Google Docs, and at the prompt in 
 ```bash
 git commit -m "$(tw)"
 ```
-
-### Stop and start
-
-```bash
-tw --stop
-tw --start
-```
-
-After `tw --stop`, TextWatcher stays off until your next login. To keep it off, switch it off in System Settings > General > Login Items.
 
 ## Privacy
 
