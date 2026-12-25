@@ -6,7 +6,7 @@ set -euo pipefail
 LABEL="com.textwatcher.agent"  # The app's ID and its login item
 SUBSYSTEM="com.textwatcher"
 VERSION="1.1"  # Raise this before each release
-REPO="aslamanver/text-watcher"  # GitHub owner/name
+REPO="aslamanver/textwatcher"  # GitHub owner/name
 MIN_MACOS=14  # Oldest macOS that can run the app
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,6 +14,7 @@ SOURCE="$PROJECT_DIR/TextWatcher.swift"
 ICON="$PROJECT_DIR/icon/AppIcon.icns"
 BUILD_DIR="$PROJECT_DIR/build"  # Kept after installing
 ZIP="$BUILD_DIR/TextWatcher.zip"  # For sharing
+TAP_DIR="$PROJECT_DIR/../homebrew-tap"  # The Homebrew repository, next to this one
 
 APP="/Applications/TextWatcher.app"
 BIN="$APP/Contents/MacOS/textwatcher"
@@ -36,6 +37,7 @@ Usage: ./build.sh [action]
   --install     Install what is in build/ and start it
   --package     Make build/TextWatcher.zip from the built app, for sharing
   --release     Build, package and publish this version on GitHub
+  --homebrew    Update Homebrew to this version, after --release
   --restart     Restart the app, or start it if it is stopped
   --stop        Stop the app until the next restart or login
   --status      Show whether the app is running
@@ -268,6 +270,39 @@ release() {
         --title "TextWatcher $VERSION" --generate-notes
 }
 
+# The release workflow does the same on GitHub when it has the TAP_KEY secret.
+homebrew() {
+    local CASK="Casks/textwatcher.rb" SHA
+
+    [[ -f "$TAP_DIR/$CASK" ]] || {
+        echo "Missing $CASK in $TAP_DIR" >&2
+        exit 1
+    }
+    cd "$TAP_DIR"
+
+    [[ -z "$(git status --porcelain)" ]] || {
+        echo "Commit or undo your own changes in homebrew-tap first." >&2
+        exit 1
+    }
+    git pull --quiet --ff-only
+
+    # From the release, not from build/: people download that one.
+    SHA="$(curl -fsSL "https://github.com/$REPO/releases/download/v$VERSION/TextWatcher.zip" | shasum -a 256 | cut -d' ' -f1)" || {
+        echo "v$VERSION is not released yet. Run ./build.sh --release first." >&2
+        exit 1
+    }
+
+    sed -i '' -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 \".*\"/  sha256 \"$SHA\"/" "$CASK"
+    if git diff --quiet; then
+        echo "Homebrew already has $VERSION."
+        return
+    fi
+    git --no-pager diff --unified=0 "$CASK"
+    git commit --quiet -m "TextWatcher $VERSION" "$CASK"
+    git push --quiet
+    echo "Homebrew now has $VERSION."
+}
+
 install_app() {
     check_other
 
@@ -383,6 +418,7 @@ case "${1:-}" in
     --install)   install_app ;;
     --package)   package ;;
     --release)   release ;;
+    --homebrew)  homebrew ;;
     --restart)   restart ;;
     --stop)      stop ;;
     --status)    status ;;

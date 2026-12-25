@@ -4,7 +4,7 @@
 # To test another zip: ./install.sh file:///path/to/TextWatcher.zip
 set -euo pipefail
 
-REPO="aslamanver/text-watcher"  # GitHub owner/name
+REPO="aslamanver/textwatcher"  # GitHub owner/name
 URL="${1:-https://github.com/$REPO/releases/latest/download/TextWatcher.zip}"
 
 LABEL="com.textwatcher.agent"  # The app's ID and its login item

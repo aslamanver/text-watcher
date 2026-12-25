@@ -20,7 +20,7 @@ It runs in the background and uses Google's Gemini to correct the text. You need
 Run this in Terminal:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/aslamanver/text-watcher/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/aslamanver/textwatcher/main/install.sh | bash
 ```
 
 Or with [Homebrew](https://brew.sh), then open TextWatcher from Applications:
@@ -76,7 +76,7 @@ git commit -m "$(tw)"
 ## Uninstall
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/aslamanver/text-watcher/main/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/aslamanver/textwatcher/main/install.sh | bash -s -- --uninstall
 ```
 
 If you used Homebrew, run `brew uninstall --cask textwatcher` instead.
