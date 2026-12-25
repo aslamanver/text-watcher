@@ -30,7 +30,7 @@ brew install --cask aslamanver/tap/textwatcher
 Then do two things, once:
 
 1. **Allow access.** In the System Settings page that opens, switch on TextWatcher, then switch to another app. TextWatcher needs this permission to read and correct what you type.
-2. **Add your key.** Click TextWatcher in Applications, choose **Open Terminal** and paste your Gemini key.
+2. **Add your key.** Click TextWatcher in Applications, choose **Open Terminal** and paste your Gemini key. No key yet? Press Return there, and the page to create one opens.
 
 TextWatcher starts by itself each time you log in. To update it, run the install command again, or `brew upgrade` if you used Homebrew.
 

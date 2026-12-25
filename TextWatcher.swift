@@ -499,15 +499,27 @@ struct Problem: Equatable {
   }
 }
 
+// The key stays hidden while it is typed or pasted.
+func askKey(_ prompt: String) throws -> String {
+  guard let typed = getpass(prompt) else { throw WatcherError("Cannot read the key.") }
+  defer { memset(typed, 0, strlen(typed)) }
+  return String(cString: typed).trimmingCharacters(in: .whitespaces)
+}
+
 // `tw --set-key`: ask on the terminal, check with Google, then save or replace.
 // The key is never accepted as an argument, which would reach the shell history.
 func setKey() throws {
   let tty = open("/dev/tty", O_RDWR | O_CLOEXEC)
   guard tty >= 0 else { throw WatcherError("tw --set-key needs a terminal.") }
   close(tty)
-  guard let typed = getpass("Gemini API key: ") else { throw WatcherError("Cannot read the key.") }
-  let key = String(cString: typed).trimmingCharacters(in: .whitespaces)
-  memset(typed, 0, strlen(typed))
+  print("No key yet? Press Return to open Google AI Studio.")
+  var key = try askKey("Gemini API key: ")
+  if key.isEmpty {
+    let page = "https://aistudio.google.com/apikey"
+    NSWorkspace.shared.open(URL(string: page)!)
+    print("Create a key and copy it, then paste it below.\n\(page)")
+    key = try askKey("Gemini API key: ")
+  }
   guard Credential.valid(key) else {
     throw WatcherError("That is not a valid key. Nothing was saved.")
   }
