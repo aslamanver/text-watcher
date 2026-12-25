@@ -543,7 +543,13 @@ func runTool(_ arguments: [String]) -> Never {
     case ["--set-key"]:
       try setKey()
       exit(EXIT_SUCCESS)
-    default: throw WatcherError("Usage: tw [--set-key]")
+    case ["--start"]:
+      try startAgent()
+      exit(EXIT_SUCCESS)
+    case ["--stop"]:
+      try stopAgent()
+      exit(EXIT_SUCCESS)
+    default: throw WatcherError("Usage: tw [--set-key | --start | --stop]")
     }
   } catch {
     FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
@@ -2223,6 +2229,39 @@ func setStartAtLogin(_ on: Bool) throws {
         + "Switch it on there.")
   default: throw WatcherError("macOS did not accept TextWatcher as a login item." + reason)
   }
+}
+
+// tw --start and tw --stop. Stopping lasts until the next login; --unregister lasts longer.
+func isRunning() -> Bool {
+  !NSRunningApplication.runningApplications(withBundleIdentifier: "com.textwatcher.agent").isEmpty
+}
+
+// Waits up to 5 seconds, because macOS starts and stops the agent in the background.
+func waitUntil(running: Bool) -> Bool {
+  for _ in 0..<50 where isRunning() != running { usleep(100_000) }
+  return isRunning() == running
+}
+
+func startAgent() throws {
+  guard !isRunning() else { return print("TextWatcher is already running.") }
+  try setStartAtLogin(true)
+  guard waitUntil(running: true) else { throw WatcherError("macOS could not start TextWatcher.") }
+  print("TextWatcher started.")
+}
+
+func stopAgent() throws {
+  guard isRunning() else { return print("TextWatcher is not running.") }
+  // Ending only the process is not enough: macOS would start it again.
+  let launchctl = Process()
+  launchctl.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+  launchctl.arguments = ["bootout", "gui/\(getuid())/com.textwatcher.agent"]
+  launchctl.standardError = FileHandle.nullDevice  // Not loaded: a clicked copy runs instead.
+  try launchctl.run()
+  launchctl.waitUntilExit()
+  NSRunningApplication.runningApplications(withBundleIdentifier: "com.textwatcher.agent")
+    .forEach { $0.forceTerminate() }
+  guard waitUntil(running: false) else { throw WatcherError("TextWatcher could not be stopped.") }
+  print("TextWatcher stopped. It starts again at your next login, or with tw --start.")
 }
 
 // Clicked while no agent runs: the first start after Homebrew, or after --stop. macOS then

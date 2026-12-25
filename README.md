@@ -55,6 +55,15 @@ It works in most apps and websites, including Google Docs, and at the prompt in 
 git commit -m "$(tw)"
 ```
 
+### Stop and start
+
+```bash
+tw --stop
+tw --start
+```
+
+After `tw --stop`, TextWatcher stays off until your next login. To keep it off, switch it off in System Settings > General > Login Items.
+
 ## Privacy
 
 - When you type `.,`, the text being corrected is sent to Google's Gemini API. Nothing you type is sent before that.
