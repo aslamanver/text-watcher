@@ -1,0 +1,52 @@
+# Publishes a release from GitHub: Actions > Release > Run workflow.
+# The same as running ./build.sh --release on a Mac.
+#
+# Needs two repository secrets:
+#   CERTIFICATE           the signing certificate and its key, a .p12 file as base64 text
+#   CERTIFICATE_PASSWORD  the password of that .p12 file
+name: Release
+
+# Started by hand only, so it never runs together with a release made on a Mac.
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Add the signing certificate
+        env:
+          CERTIFICATE: ${{ secrets.CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
+        run: |
+          [[ -n "$CERTIFICATE" ]] || { echo "Add the CERTIFICATE secret first." >&2; exit 1; }
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          PASSWORD="$(uuidgen)"
+
+          base64 -D <<< "$CERTIFICATE" > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$CERTIFICATE_PASSWORD" -f pkcs12 \
+            -T /usr/bin/codesign -k "$KEYCHAIN" > /dev/null
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN"
+
+          # The name holds an email address, and logs of a public repository are public.
+          SIGN_IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | awk -F'"' 'NF > 2 {print $2; exit}')"
+          [[ -n "$SIGN_IDENTITY" ]] || { echo "The certificate is not valid for signing." >&2; exit 1; }
+          echo "::add-mask::$SIGN_IDENTITY"
+          echo "SIGN_IDENTITY=$SIGN_IDENTITY" >> "$GITHUB_ENV"
+
+      - name: Build and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./build.sh --release
