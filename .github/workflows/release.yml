@@ -1,13 +1,16 @@
-# Publishes a release from GitHub: Actions > Release > Run workflow.
-# The same as running ./build.sh --release on a Mac.
+# Publishes a release from GitHub, the same as ./build.sh --release on a Mac.
+# Push a tag that matches VERSION in build.sh, such as v1.1, or use
+# Actions > Release > Run workflow, which also creates the tag.
 #
 # Needs two repository secrets:
 #   CERTIFICATE           the signing certificate and its key, a .p12 file as base64 text
 #   CERTIFICATE_PASSWORD  the password of that .p12 file
 name: Release
 
-# Started by hand only, so it never runs together with a release made on a Mac.
-on: workflow_dispatch
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -21,7 +24,26 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check the version
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' build.sh)"
+          [[ "$GITHUB_EVENT_NAME" == push ]] || exit 0
+
+          [[ "$GITHUB_REF_NAME" == "$TAG" ]] || {
+            echo "The tag is $GITHUB_REF_NAME, but VERSION in build.sh makes it $TAG." >&2
+            exit 1
+          }
+          # ./build.sh --release on a Mac creates the tag too. Nothing is left to do then.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "$TAG is already released."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Add the signing certificate
+        if: steps.check.outputs.skip != 'true'
         env:
           CERTIFICATE: ${{ secrets.CERTIFICATE }}
           CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
@@ -47,6 +69,7 @@ jobs:
           echo "SIGN_IDENTITY=$SIGN_IDENTITY" >> "$GITHUB_ENV"
 
       - name: Build and publish
+        if: steps.check.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./build.sh --release
