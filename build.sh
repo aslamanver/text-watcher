@@ -36,6 +36,7 @@ Usage: ./build.sh [action]
   --build       Compile, sign and test into build/, without installing
   --install     Install what is in build/ and start it
   --package     Make build/TextWatcher.zip from the built app, for sharing
+  --tag         Tag this version and push the tag. GitHub then releases it.
   --release     Build, package and publish this version on GitHub
   --homebrew    Update Homebrew to this version, after --release
   --restart     Restart the app, or start it if it is stopped
@@ -306,9 +307,46 @@ package() {
     echo "SHA-256: $(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
 }
 
+# A release must match the code that people see on GitHub.
+check_pushed() {
+    local HEAD MAIN
+    HEAD="$(git -C "$PROJECT_DIR" rev-parse --verify -q HEAD || true)"
+    MAIN="$(git -C "$PROJECT_DIR" ls-remote origin refs/heads/main | cut -f1)"
+    [[ -n "$HEAD" && "$HEAD" == "$MAIN" && -z "$(git -C "$PROJECT_DIR" status --porcelain)" ]] || {
+        echo "Commit your changes and push them to main first." >&2
+        exit 1
+    }
+}
+
+# Starts .github/workflows/release.yml, which builds and publishes the release.
+tag() {
+    local TAG="v$VERSION" FOUND
+
+    FOUND="$(git -C "$PROJECT_DIR" ls-remote origin "refs/tags/$TAG")"
+    [[ -z "$FOUND" ]] || {
+        echo "$TAG is already on GitHub. Raise VERSION in build.sh, then commit and push." >&2
+        exit 1
+    }
+    check_pushed
+
+    # A tag that is only on this Mac is left from a push that failed.
+    if git -C "$PROJECT_DIR" rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+        [[ "$(git -C "$PROJECT_DIR" rev-parse "$TAG^{commit}")" == "$(git -C "$PROJECT_DIR" rev-parse HEAD)" ]] || {
+            echo "$TAG exists on this Mac for an older commit. Remove it first: git tag -d $TAG" >&2
+            exit 1
+        }
+    else
+        git -C "$PROJECT_DIR" tag -m "$TAG" "$TAG"
+    fi
+
+    git -C "$PROJECT_DIR" push --quiet origin "refs/tags/$TAG"
+    echo "$TAG is on GitHub. The release is ready in a few minutes:"
+    echo "https://github.com/$REPO/actions"
+}
+
 # Also run by .github/workflows/release.yml. Everything is checked before building.
 release() {
-    local TAG="v$VERSION" HEAD MAIN
+    local TAG="v$VERSION" HEAD
 
     command -v gh >/dev/null || {
         echo "Install the GitHub command first: brew install gh" >&2
@@ -326,13 +364,8 @@ release() {
         exit 1
     }
 
-    # The release must match the code that people see on GitHub.
-    HEAD="$(git -C "$PROJECT_DIR" rev-parse --verify -q HEAD || true)"
-    MAIN="$(git -C "$PROJECT_DIR" ls-remote origin refs/heads/main | cut -f1)"
-    [[ -n "$HEAD" && "$HEAD" == "$MAIN" && -z "$(git -C "$PROJECT_DIR" status --porcelain)" ]] || {
-        echo "Commit your changes and push them to main first." >&2
-        exit 1
-    }
+    check_pushed
+    HEAD="$(git -C "$PROJECT_DIR" rev-parse HEAD)"
 
     if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
         echo "$TAG is already released. Raise VERSION in build.sh, then commit and push." >&2
@@ -492,6 +525,7 @@ case "${1:-}" in
     --build)     build ;;
     --install)   install_app ;;
     --package)   package ;;
+    --tag)       tag ;;
     --release)   release ;;
     --homebrew)  homebrew ;;
     --restart)   restart ;;
