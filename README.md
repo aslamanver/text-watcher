@@ -4,9 +4,7 @@
 
 Fix your spelling and grammar in any Mac app. Type `.,` after your text, and TextWatcher corrects the paragraph in place.
 
-> **Before:** i has a meeting tomorow with she.,
->
-> **After:** I have a meeting tomorrow with her.
+<p align="center"><img src="icon/demo.svg" width="720" alt="Typing “i has a meeting tomorow with she.,” and TextWatcher changes it to “I have a meeting tomorrow with her.”"></p>
 
 It runs in the background and uses Google's Gemini to correct the text. You need your own Gemini API key.
 
