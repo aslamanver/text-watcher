@@ -6,6 +6,8 @@ Fix your spelling and grammar in any Mac app. Type `.,` after your text, and Tex
 
 <p align="center"><img src="icon/demo.svg" width="720" alt="Typing “i has a meeting tomorow with she.,” and TextWatcher changes it to “I have a meeting tomorrow with her.”"></p>
 
+<p align="center"><a href="https://aslamanver.github.io/textwatcher/#video">Watch the 21-second video</a></p>
+
 It runs in the background and uses Google's Gemini to correct the text. You need your own Gemini API key.
 
 ## Requirements
@@ -59,8 +61,12 @@ git commit -m "$(tw)"
 
 ## Privacy
 
-- When you type `.,`, the text being corrected is sent to Google's Gemini API. Nothing you type is sent before that.
-- With a free Gemini key, Google may use what you send to improve its products. See the [Gemini API terms](https://ai.google.dev/gemini-api/terms).
+**Does it read everything I type?** It notices each key you press, but only to spot a dot followed by a comma. Nothing you type is saved, and nothing is sent until you type `.,`.
+
+- When you type `.,`, TextWatcher reads that paragraph and sends it to Google's Gemini API with your own key. There is no TextWatcher server.
+- When you type a dot, it may connect to Google early to save time. That connection contains no text and no key.
+- In Terminal apps, it keeps the current command line in memory, including text you paste, so that it can correct it.
+- With a free Gemini key, Google may use what you send to improve its products, and people may review it. Don't use it on private text. See the [Gemini API terms](https://ai.google.dev/gemini-api/terms).
 - TextWatcher ignores password fields, Apple Passwords, Keychain Access, 1Password, Bitwarden and Dashlane.
 - Your key is stored only in your Mac's Keychain. Your text and key are never written to the log.
 

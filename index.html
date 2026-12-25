@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TextWatcher: fix your writing in any Mac app</title>
 <meta name="description" content="Type ., after your text and TextWatcher corrects the paragraph in place, in any Mac app.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://aslamanver.github.io/textwatcher/">
+<meta property="og:title" content="TextWatcher: fix your writing in any Mac app">
+<meta property="og:description" content="Type ., after your text and it is corrected in place. Free and open source.">
+<meta property="og:image" content="https://aslamanver.github.io/textwatcher/site/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A corrected sentence in a window, next to a big dot key and a big comma key">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon/AppIcon.png">
 <style>
 *,*::before,*::after{box-sizing:border-box}
@@ -15,8 +24,9 @@ code{font-family:ui-monospace,Menlo,monospace}
 /* Poster with apps: the two marks are the keys, and the window shows where they work. */
 body{--side:clamp(20px,4vw,56px);--gap:clamp(28px,5vw,80px);--key-gap:clamp(12px,1.6vw,24px);--columns:minmax(0,1.6fr) minmax(0,1fr);
   position:relative;overflow-x:clip;min-height:100svh;display:grid;grid-template-rows:auto 1fr auto;background:#FFC53D;color:#1D1A2B;font:500 17px/1.45 "Avenir Next",Avenir,system-ui,sans-serif}
-header{display:flex;padding:24px var(--side);font-weight:700}
-header a{margin-left:auto;text-underline-offset:4px}
+header{display:flex;flex-wrap:wrap;gap:6px 24px;padding:24px var(--side);font-weight:700}
+header span{margin-right:auto}
+header a{text-underline-offset:4px}
 /* The keys share a row with the window, so both have the same top and bottom. */
 main{display:grid;grid-template:"title title" auto "apps ." auto "window keys" auto "under ." auto/var(--columns);column-gap:var(--gap);align-content:center;padding:8px var(--side) 44px}
 h1{grid-area:title;font-size:clamp(32px,4.3vw,58px);font-weight:700;line-height:1.06;letter-spacing:-.03em;text-wrap:balance;max-width:13em}
@@ -63,6 +73,15 @@ footer code{font-size:15px;font-weight:600;overflow-wrap:anywhere}
 footer button{padding:7px 16px;border-radius:99px;background:#1D1A2B;color:#fff;font-weight:600}
 footer button:hover{background:#35314A}
 footer p{margin-left:auto;max-width:38em}
+dialog{border:0;padding:0;color:inherit;border-radius:24px;overflow:auto;max-width:calc(100vw - 32px)}
+dialog::backdrop{background:#1D1A2BD9}
+#video{width:min(1100px,100vw - 32px,(100vh - 90px)*16/9);background:#1D1A2B;overflow:hidden}
+#video video{display:block;width:100%;aspect-ratio:16/9}
+#privacy{width:560px;padding:32px}
+#privacy h2{margin:0 0 16px;font-size:28px;line-height:1.15;letter-spacing:-.02em;text-wrap:balance}
+#privacy p{margin-bottom:12px}
+#privacy form{margin-top:22px}
+#privacy form button{padding:7px 20px;border-radius:99px;background:#1D1A2B;color:#fff;font-weight:600}
 @media (prefers-reduced-transparency:reduce){footer{background:#FFE6A8;-webkit-backdrop-filter:none;backdrop-filter:none}}
 :focus-visible{outline:4px solid #1D1A2B;outline-offset:4px;border-radius:8px}
 @media (max-width:820px){main{grid-template:"title" auto "apps" auto "window" auto "keys" auto "under" auto/minmax(0,1fr)}.apps{margin-top:20px}.app{height:222px}.page{padding:14px 20px}.field{font-size:20px}[data-current="2"] .field{font-size:18px}.head{padding:0 20px}.head p{padding:7px 0}.keys{margin-top:34px;height:104px}.keys button{border-radius:24px}.keys svg{height:76px}footer{padding:16px 20px}footer p{margin-left:0}.behind{height:240px;grid-template-columns:1fr}.behind div{grid-column:1}}
@@ -70,7 +89,7 @@ footer p{margin-left:auto;max-width:38em}
 </style>
 </head>
 <body>
-<header>TextWatcher<a href="https://github.com/aslamanver/textwatcher">GitHub</a></header>
+<header><span>TextWatcher</span><button class="text" data-open="video">Video</button><button class="text" data-open="privacy">Privacy</button><a href="https://github.com/aslamanver/textwatcher">GitHub</a></header>
 <main>
   <h1>Two keys fix your writing in any Mac app.</h1>
   <div class="apps" role="group" aria-label="Example app"><button data-app>Notes</button><button data-app>Mail</button><button data-app>Messages</button></div>
@@ -94,8 +113,18 @@ footer p{margin-left:auto;max-width:38em}
 <footer>
   <code id="install">brew install --cask aslamanver/tap/textwatcher</code>
   <button data-copy="#install">Copy</button>
-  <p>macOS 14 or later, with your own Gemini key. These are fixed examples. The app corrects your own text with Gemini.</p>
+  <p>macOS 14 or later, with your own Gemini key. Only the paragraph where you type <b>.,</b> goes to Gemini. The examples here are fixed.</p>
 </footer>
+<dialog id="video" aria-label="TextWatcher video"><video src="site/video.mp4" controls playsinline preload="none"></video></dialog>
+<dialog id="privacy" aria-labelledby="privacy-title">
+  <h2 id="privacy-title">Does it read everything I type?</h2>
+  <p>It notices each key you press, but only to spot a dot followed by a comma. Nothing you type is saved, and nothing is sent until you type <b>.,</b></p>
+  <p>When you type <b>.,</b> it reads that paragraph and sends it to Google’s Gemini with your own key. There is no TextWatcher server.</p>
+  <p>In Terminal apps, it keeps the current command line in memory so that it can correct it.</p>
+  <p>It ignores password fields and password apps. Your key stays in your Mac’s Keychain.</p>
+  <p>With a free Gemini key, Google may use what you send to improve its products, and people may review it. Don’t use it on private text. See the <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a>.</p>
+  <form method="dialog"><button autofocus>Close</button></form>
+</dialog>
 <script>
 // Every example and its correction is written here. Nothing is corrected live.
 // app: 0 Notes, 1 Mail, 2 Messages. <mark> shows what changed.
@@ -193,6 +222,7 @@ function press(key) {
 }
 
 addEventListener('keydown', e => {
+  if ($('dialog[open]')) return
   if ((e.key !== '.' && e.key !== ',') || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   joined = true
   press(e.key)
@@ -212,7 +242,21 @@ $$('[data-copy]').forEach(b => b.addEventListener('click', async () => {
   setTimeout(() => b.textContent = label, 1600)
 }))
 
+// The video and the privacy text open over the page. A link ending in #video or #privacy opens them too.
+function open(id) {
+  const box = document.getElementById(id)
+  if (!box || box.open || !box.matches('dialog')) return
+  box.showModal()
+  box.querySelector('video')?.play().catch(() => {})  // The browser may ask for a click first.
+}
+$$('[data-open]').forEach(b => b.addEventListener('click', () => open(b.dataset.open)))
+$$('dialog').forEach(box => {
+  box.addEventListener('click', e => { if (e.target === box) box.close() })
+  box.addEventListener('close', () => box.querySelector('video')?.pause())
+})
+
 play(0)
+open(location.hash.slice(1))
 </script>
 </body>
 </html>

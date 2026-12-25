@@ -21,5 +21,4 @@
 *.cer
 *.key
 
-# Website drafts. The chosen one is index.html.
-/templates/
+/local
